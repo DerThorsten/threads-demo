@@ -1,0 +1,90 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Python threads in the browser</title>
+    <!-- GitHub Pages cannot send COOP / COEP headers: this service worker adds
+         them (the page reloads once on the first visit). Must come first. -->
+    <script src="coi-serviceworker.js"></script>
+    <style>
+      body { font-family: system-ui, sans-serif; max-width: 60rem; margin: 2rem auto; padding: 0 1rem; }
+      textarea, pre { width: 100%; box-sizing: border-box; font: 13px/1.4 ui-monospace, monospace; }
+      textarea { height: 22rem; }
+      pre { background: #f4f4f4; padding: 0.75rem; min-height: 8rem; white-space: pre-wrap; }
+      .err { color: #b00020; }
+    </style>
+  </head>
+  <body>
+    <h1>Python threads in the browser</h1>
+    <p>
+      CPython 3.14 from emscripten-forge, built with pthreads. <code>numpy</code> and
+      <code>regex</code> are available. The interpreter runs on its own thread, every
+      <code>threading.Thread</code> is a real thread (a web worker sharing the memory).
+    </p>
+    <p id="status"></p>
+    <textarea id="code" spellcheck="false"></textarea>
+    <p><button id="run" disabled>Run</button></p>
+    <pre id="out"></pre>
+    <script src="python.js"></script>
+    <script>
+      const status = document.getElementById("status");
+      const code = document.getElementById("code");
+      const run = document.getElementById("run");
+      const out = document.getElementById("out");
+
+      status.textContent =
+        `cross-origin isolated: ${crossOriginIsolated}, logical cores: ${navigator.hardwareConcurrency}`;
+      if (!crossOriginIsolated) {
+        status.textContent += " (threads need cross-origin isolation, the page should reload itself once)";
+      }
+
+      function append(text, cls) {
+        const span = document.createElement("span");
+        span.textContent = text + "\n";
+        if (cls) span.className = cls;
+        out.appendChild(span);
+      }
+
+      async function runCode() {
+        run.disabled = true;
+        append("loading python ...");
+        const Module = await createModule({
+          ENV: { PYTHONHOME: "/", PYTHONPATH: "/lib/python3.14:/lib/python3.14/site-packages" },
+          print: (text) => append(text),
+          printErr: (text) => append(text, "err"),
+        });
+        // python runs on its own thread, this (main) thread stays responsive
+        Module.ccall("start_python", "number", ["string"], [code.value]);
+        const timer = setInterval(() => {
+          const ret = Module._python_status();
+          if (ret === -1) return;
+          clearInterval(timer);
+          append(`[finished, return code ${ret}]`);
+          document.body.dataset.done = ret;
+          run.disabled = false;
+        }, 50);
+      }
+
+      // every run uses a fresh interpreter: Run stores the code and reloads the page
+      run.addEventListener("click", () => {
+        sessionStorage.setItem("code", code.value);
+        location.reload();
+      });
+
+      const stored = sessionStorage.getItem("code");
+      if (stored !== null && crossOriginIsolated) {
+        sessionStorage.removeItem("code");
+        code.value = stored;
+        runCode();
+      } else {
+        fetch("demo.py")
+          .then((r) => r.text())
+          .then((text) => {
+            code.value = stored ?? text;
+            run.disabled = !crossOriginIsolated;
+          });
+      }
+    </script>
+  </body>
+</html>
