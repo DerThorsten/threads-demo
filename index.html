@@ -158,7 +158,8 @@
         const script = document.createElement("script");
         script.src = "vs/loader.js";
         script.onload = () => {
-          require.config({ paths: { vs: "vs" } });
+          // absolute: monaco's worker resolves a relative path against the site root
+          require.config({ paths: { vs: new URL("vs", location.href).href } });
           require(["vs/editor/editor.main"], () => {
             monaco.editor.defineTheme("monokai", {
               base: "vs-dark",
