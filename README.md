@@ -34,6 +34,7 @@ Cross-Origin-Embedder-Policy: require-corp
 | `python.js`, `python.wasm` | the interpreter (main module) |
 | `python.data` | python stdlib, numpy and regex (emscripten file package) |
 | `coi-serviceworker.js` | cross-origin isolation for GitHub Pages |
+| `vs/` | [Monaco editor](https://github.com/microsoft/monaco-editor) 0.52.2 (`min/vs` without the language services, MIT). Vendored so that it is same-origin; without it the page falls back to a textarea. |
 
 The files are the output of the `python-threads-demo` recipe in the
 emscripten-forge recipes repository (branch `threads`):
@@ -50,4 +51,5 @@ pixi run -e rattler-build-env build-threads-pkg recipes/recipes_wasm/python-thre
 
 - The threaded numpy has no OpenBLAS (bundled BLAS / LAPACK fallbacks).
 - The JS call trampoline is used, so JSPI stack switching does not work.
-- Safari is untested.
+- Works in Chromium and Firefox. WebKit / Safari does not work yet (the page
+  becomes cross-origin isolated but python never produces output).

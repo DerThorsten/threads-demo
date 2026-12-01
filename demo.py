@@ -71,16 +71,20 @@ def numpy_work(seed):
     return float(np.sqrt(a).sum())
 
 
-text = "The quick brown fox jumps over the lazy dog. Zwölf Boxkämpfer jagen Viktor. " * 20_000
+text = "The quick brown fox jumps over the lazy dog. Zwölf Boxkämpfer jagen Viktor. " * 4_000
 
 
-def regex_work(pattern):
-    # concurrent=True: regex releases the GIL while matching
-    return len(regex.findall(pattern, text, concurrent=True))
+def regex_work(phrase):
+    # fuzzy search (at most 2 errors) for a phrase that is not in the text: one
+    # long search. concurrent=True: regex releases the GIL while it searches.
+    # (Many short matches, e.g. findall, are slower in threads: the GIL is
+    # taken again for every match.)
+    return regex.search("(?:%s){e<=2}" % phrase, text, concurrent=True) is None
 
 
+phrases = ["a purple elephant sleeps", "nine lazy wizards jump", "xylophone quartz vex", "jagen Viktoria quer"]
 compare("numpy (random, sort, sqrt, sum)", numpy_work, list(range(8)))
-compare("regex.findall", regex_work, [r"\p{Lu}\w+", r"\b\w{5}\b", r"[aeiou]{2}", r"\w+\."] * 2)
+compare("regex fuzzy search", regex_work, phrases * 2)
 
 # a lock protected counter, so that the threads really interleave
 counter = 0
