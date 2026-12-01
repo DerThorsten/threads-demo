@@ -52,16 +52,20 @@ print(f"imported numpy.fft / numpy.random while a thread ran numpy code ({spins[
 
 
 # --- 4. the same work sequentially and in threads ----------------------------
-def compare(name, work, args):
-    t0 = time.perf_counter()
-    expected = [work(arg) for arg in args]
-    t_seq = time.perf_counter() - t0
+def compare(name, work, args, repeat=3):
     with concurrent.futures.ThreadPoolExecutor(N_THREADS) as ex:
-        list(ex.map(work, args[:N_THREADS]))  # start the threads
-        t0 = time.perf_counter()
-        got = list(ex.map(work, args))
-        t_par = time.perf_counter() - t0
-    assert got == expected, name
+        # warm up before timing anything: starts the threads, and the browser
+        # has compiled the hot code by then (otherwise whatever runs second wins)
+        expected = list(ex.map(work, args))
+        t_seq = t_par = float("inf")
+        for _ in range(repeat):  # best of `repeat`, alternating
+            t0 = time.perf_counter()
+            got_seq = [work(arg) for arg in args]
+            t_seq = min(t_seq, time.perf_counter() - t0)
+            t0 = time.perf_counter()
+            got_par = list(ex.map(work, args))
+            t_par = min(t_par, time.perf_counter() - t0)
+            assert got_seq == expected and got_par == expected, name
     print(f"{name}: sequential {t_seq:.2f}s, {N_THREADS} threads {t_par:.2f}s, speed-up {t_seq / t_par:.2f}x")
 
 
